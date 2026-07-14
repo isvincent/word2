@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>單字小鎮｜古蹟守護任務</title>
+<style>
+:root{
+  --panel:#1e2235; --panel2:#262b45; --line:#3a4066;
+  --ink:#eef1ff; --sub:#9aa3c7; --acc:#ffd166; --good:#4ade80; --bad:#f87171;
+  --btn:#4f6df5; --btn2:#343c63;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;overflow:hidden;background:#10131f;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--ink);}
+button{font-family:inherit;}
+#game{position:fixed;inset:0;}
+canvas{display:block;image-rendering:pixelated;}
+/* ---------- HUD ---------- */
+#hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;pointer-events:none;z-index:20;}
+.hudBox{background:rgba(20,24,42,.88);border:1px solid var(--line);border-radius:12px;
+  padding:6px 10px;font-size:13px;display:flex;align-items:center;gap:6px;pointer-events:auto;backdrop-filter:blur(4px);}
+.hudBox b{color:var(--acc);}
+#hudTitle{font-weight:700;letter-spacing:.5px;}
+.hudBtn{border:1px solid var(--line);background:rgba(20,24,42,.88);color:var(--ink);
+  border-radius:12px;padding:7px 10px;font-size:15px;pointer-events:auto;cursor:pointer;}
+.spacer{flex:1;}
+/* ---------- Joystick & interact ---------- */
+#stick{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);
+  width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.07);
+  border:2px solid rgba(255,255,255,.16);z-index:25;touch-action:none;}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;
+  background:rgba(255,255,255,.25);border:2px solid rgba(255,255,255,.4);transform:translate(-50%,-50%);}
+#actBtn{position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);
+  min-width:104px;padding:14px 18px;border-radius:999px;border:none;z-index:25;
+  background:var(--acc);color:#3a2b00;font-size:17px;font-weight:800;box-shadow:0 6px 0 #b98f2c;
+  display:none;cursor:pointer;}
+#actBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #b98f2c;}
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px)+178px);
+  background:rgba(20,24,42,.9);border:1px solid var(--line);border-radius:10px;padding:6px 12px;
+  font-size:13px;color:var(--sub);z-index:24;display:none;max-width:86vw;text-align:center;}
+/* ---------- Panels ---------- */
+.overlay{position:fixed;inset:0;background:rgba(8,10,20,.72);z-index:40;display:none;
+  align-items:center;justify-content:center;padding:12px;}
+.overlay.show{display:flex;}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;width:100%;
+  max-width:560px;max-height:min(92vh,92dvh);display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 18px 60px rgba(0,0,0,.5);}
+.pHead{display:flex;align-items:center;gap:8px;padding:13px 16px;border-bottom:1px solid var(--line);
+  background:var(--panel2);}
+.pHead h2{margin:0;font-size:17px;flex:1;}
+.xBtn{border:none;background:var(--btn2);color:var(--ink);width:32px;height:32px;border-radius:9px;font-size:15px;cursor:pointer;}
+.pBody{padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;}
+.tabs{display:flex;gap:8px;padding:10px 16px 0;background:var(--panel2);}
+.tab{flex:1;border:none;border-radius:10px 10px 0 0;padding:10px 4px;background:transparent;
+  color:var(--sub);font-size:14px;font-weight:700;cursor:pointer;}
+.tab.on{background:var(--panel);color:var(--acc);}
+.big{font-size:34px;font-weight:800;letter-spacing:1px;}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center;}
+.pos{display:inline-block;background:#3d3455;color:#d9c9ff;border-radius:6px;padding:2px 8px;font-size:12px;margin:6px 4px 2px;}
+.mean{font-size:19px;margin:6px 0 10px;}
+.sent{font-size:15px;line-height:1.55;background:#1a1e33;border-radius:10px;padding:10px 12px;text-align:left;}
+.sent .zh{color:var(--sub);font-size:13px;margin-top:4px;}
+.sBtn{border:1px solid var(--line);background:var(--btn2);color:var(--ink);border-radius:999px;
+  padding:8px 14px;font-size:14px;cursor:pointer;margin:4px;}
+.sBtn.acc{background:var(--btn);border-color:var(--btn);}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;}
+.opt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel2);
+  color:var(--ink);border-radius:12px;padding:12px 14px;font-size:16px;margin:8px 0;cursor:pointer;}
+.opt.good{background:#173c2a;border-color:var(--good);}
+.opt.bad{background:#3c1f22;border-color:var(--bad);}
+.qMeta{display:flex;justify-content:space-between;color:var(--sub);font-size:13px;margin-bottom:8px;}
+.letter{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;
+  min-width:42px;padding:11px 0;font-size:18px;font-weight:700;cursor:pointer;}
+.slot{min-height:48px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;background:#1a1e33;
+  border-radius:10px;padding:8px;margin:8px 0;font-size:20px;font-weight:800;letter-spacing:2px;align-items:center;}
+.bar{height:10px;background:#141830;border-radius:99px;overflow:hidden;border:1px solid var(--line);}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#4f6df5,#4ade80);}
+.grid24{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;}
+.wCell{border-radius:9px;padding:7px 4px;text-align:center;font-size:12px;border:1px solid var(--line);background:var(--panel2);color:var(--sub);}
+.wCell.l1{background:#3d3620;color:#ffe9a8;border-color:#8a7830;}
+.wCell.l2{background:#173c2a;color:#b7f7cf;border-color:#2e7d51;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;}
+th{color:var(--sub);font-weight:600;}
+.stat{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px;}
+.stat div{flex:1;min-width:100px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;}
+.stat b{display:block;font-size:22px;color:var(--acc);}
+.stat span{font-size:12px;color:var(--sub);}
+input[type=text],input[type=password]{width:100%;background:#141830;border:1px solid var(--line);
+  color:var(--ink);border-radius:10px;padding:12px;font-size:16px;}
+.note{color:var(--sub);font-size:13px;line-height:1.6;}
+/* start screen */
+#start{position:fixed;inset:0;z-index:60;background:
+  radial-gradient(1200px 500px at 50% -10%, #24305e 0%, #10131f 60%);
+  display:flex;align-items:center;justify-content:center;padding:16px;}
+#start .panel{max-width:430px;text-align:center;}
+#start h1{font-size:26px;margin:4px 0 2px;color:var(--acc);letter-spacing:2px;}
+#start p.sub{color:var(--sub);margin:2px 0 14px;font-size:14px;}
+.badgeRow{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:10px 0;}
+.badge{font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:4px 10px;color:var(--sub);}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 60px);transform:translateX(-50%);
+  background:rgba(20,24,42,.95);border:1px solid var(--acc);color:var(--acc);padding:10px 16px;
+  border-radius:12px;font-size:14px;z-index:70;display:none;max-width:88vw;text-align:center;}
+@media (orientation:landscape) and (max-height:480px){
+  #stick{width:104px;height:104px;bottom:14px;}
+  #hint{bottom:130px;}
+  .panel{max-height:96dvh;}
+  .big{font-size:28px;}
+}
+</style>
+</head>
+<body>
+<div id="game"><canvas id="cv"></canvas></div>
+
+<div id="hud">
+  <div class="hudBox" id="hudTitle">🏘️ 單字小鎮</div>
+  <div class="hudBox">⭐<b id="hudStar">0</b>/4</div>
+  <div class="hudBox">🪙<b id="hudCoin">0</b></div>
+  <div class="spacer"></div>
+  <button class="hudBtn" id="btnDash" title="學習儀表板">📊</button>
+  <button class="hudBtn" id="btnSound" title="音效開關">🔊</button>
+</div>
+
+<div id="stick"><div id="knob"></div></div>
+<button id="actBtn">💬 互動</button>
+<div id="hint"></div>
+<div id="toast"></div>
+
+<!-- 起始畫面 -->
+<div id="start">
+  <div class="panel">
+    <div class="pBody">
+      <div style="font-size:44px">🏯</div>
+      <h1>單字小鎮</h1>
+      <p class="sub">古蹟守護任務｜英文單字冒險 RPG</p>
+      <p class="note" style="text-align:left">小鎮的百年老屋即將被拆除！你是新上任的「文化守護見習生」，
+      走訪 <b>圖書館、老街、河岸碼頭、市政廳</b> 四個區域，完成每區的
+      <b>教學 → 練習 → 測驗</b>，收集 4 顆守護之星，拯救小鎮的古蹟。</p>
+      <div class="badgeRow">
+        <span class="badge">🎧 全程可發音</span><span class="badge">🔁 反覆練習</span>
+        <span class="badge">📊 學習儀表板</span><span class="badge">👩‍🏫 教師模式</span>
+      </div>
+      <input type="text" id="inName" placeholder="請輸入班級座號姓名（例：201-15 王小明）" maxlength="24" style="margin:8px 0 12px">
+      <button class="sBtn acc" id="btnGo" style="width:100%;font-size:17px;padding:13px">🚀 進入小鎮</button>
+      <p class="note">操作方式：手機用左下角搖桿移動、靠近角色按「互動」；電腦可用 WASD／方向鍵 + 空白鍵。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 區域學習面板 -->
+<div class="overlay" id="ovZone">
+  <div class="panel">
+    <div class="pHead"><h2 id="zTitle">區域</h2><button class="xBtn" data-close="ovZone">✕</button></div>
+    <div class="tabs">
+      <button class="tab on" data-tab="learn">📖 教學</button>
+      <button class="tab" data-tab="prac">✏️ 練習</button>
+      <button class="tab" data-tab="quiz">📝 測驗</button>
+    </div>
+    <div class="pBody" id="zBody"></div>
+  </div>
+</div>
+
+<!-- 情境事件 -->
+<div class="overlay" id="ovEvent">
+  <div class="panel">
+    <div class="pHead"><h2>✨ 情境事件</h2><button class="xBtn" data-close="ovEvent">✕</button></div>
+    <div class="pBody" id="eBody"></div>
+  </div>
+</div>
+
+<!-- 儀表板 -->
+<div class="overlay" id="ovDash">
+  <div class="panel">
+    <div class="pHead"><h2>📊 學習儀表板</h2><button class="xBtn" data-close="ovDash">✕</button></div>
+    <div class="pBody" id="dBody"></div>
+  </div>
+</div>
+
+<!-- 教師模式 -->
+<div class="overlay" id="ovTeach">
+  <div class="panel">
+    <div class="pHead"><h2>👩‍🏫 教師模式</h2><button class="xBtn" data-close="ovTeach">✕</button></div>
+    <div class="pBody" id="tBody"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =============== 單字資料（英文單字卡1） =============== */
+const WORDS=[
+ {w:"progress",pos:"n./v.",zh:"進步；進展",en:"The restoration of the old temple is making good progress.",zhS:"老廟的修復工作進展順利。"},
+ {w:"preservation",pos:"n.",zh:"保存；維護",en:"The preservation of historic buildings is important to our town.",zhS:"歷史建築的保存對我們小鎮很重要。"},
+ {w:"glimpse",pos:"n./v.",zh:"一瞥；瞥見",en:"I caught a glimpse of the old train station through the trees.",zhS:"我透過樹叢瞥見了那座老車站。"},
+ {w:"identity",pos:"n.",zh:"身分；認同",en:"These old streets are part of our cultural identity.",zhS:"這些老街是我們文化認同的一部分。"},
+ {w:"development",pos:"n.",zh:"發展；開發",en:"Rapid development has changed the face of the city.",zhS:"快速的開發改變了城市的面貌。"},
+ {w:"treasure",pos:"n./v.",zh:"寶藏；珍惜",en:"This hundred-year-old house is a treasure of our community.",zhS:"這棟百年老屋是我們社區的珍寶。"},
+ {w:"replace",pos:"v.",zh:"取代；替換",en:"New buildings should not simply replace the old ones.",zhS:"新建築不應該只是取代舊建築。"},
+ {w:"endanger",pos:"v.",zh:"危及；使遭受危險",en:"Pollution can endanger the ancient wall paintings.",zhS:"污染可能危及古老的壁畫。"},
+ {w:"abundance",pos:"n.",zh:"豐富；大量",en:"The museum has an abundance of historical objects.",zhS:"博物館收藏了大量的歷史文物。"},
+ {w:"campaign",pos:"n./v.",zh:"活動；運動",en:"Students started a campaign to save the old bookstore.",zhS:"學生們發起了搶救老書店的運動。"},
+ {w:"conclude",pos:"v.",zh:"下結論；結束",en:"The experts concluded that the bridge was built in 1908.",zhS:"專家們斷定這座橋建於一九〇八年。"},
+ {w:"transport",pos:"v./n.",zh:"運輸；運送",en:"Workers carefully transport the old statues to the museum.",zhS:"工人們小心地把舊雕像運送到博物館。"},
+ {w:"situated",pos:"adj.",zh:"位於…的；坐落的",en:"The temple is situated at the center of the old town.",zhS:"這座廟宇位於舊城區的中心。"},
+ {w:"drown",pos:"v.",zh:"淹沒；淹死",en:"The old village was drowned when the dam was built.",zhS:"水壩建成後，老村莊被淹沒了。"},
+ {w:"spare",pos:"v./adj.",zh:"騰出；空閒的",en:"Can you spare some time to visit the history museum?",zhS:"你能騰出一些時間參觀歷史博物館嗎？"},
+ {w:"priceless",pos:"adj.",zh:"無價的",en:"These hand-painted tiles are priceless.",zhS:"這些手繪磁磚是無價之寶。"},
+ {w:"relieve",pos:"v.",zh:"減輕；緩解",en:"The good news relieved the residents' worries.",zhS:"這個好消息減輕了居民的憂慮。"},
+ {w:"urban",pos:"adj.",zh:"都市的",en:"Urban renewal should respect local history.",zhS:"都市更新應該尊重在地歷史。"},
+ {w:"resident",pos:"n.",zh:"居民",en:"The residents hope to keep their old market.",zhS:"居民們希望保留他們的老市場。"},
+ {w:"crucial",pos:"adj.",zh:"關鍵的；至關重要的",en:"Public support is crucial to the preservation project.",zhS:"大眾的支持對保存計畫至關重要。"},
+ {w:"urgent",pos:"adj.",zh:"緊急的",en:"Repairing the leaking roof is an urgent task.",zhS:"修理漏水的屋頂是件緊急的工作。"},
+ {w:"enormous",pos:"adj.",zh:"巨大的",en:"The old banyan tree in the square is enormous.",zhS:"廣場上的老榕樹非常巨大。"},
+ {w:"mission",pos:"n.",zh:"任務；使命",en:"Our mission is to protect the town's heritage.",zhS:"我們的使命是保護小鎮的文化資產。"},
+ {w:"fond",pos:"adj.",zh:"喜愛的",en:"Grandpa is fond of telling stories about the old days.",zhS:"爺爺喜歡講述往日的故事。"}
+];
+const ZONES=[
+ {id:0,name:"圖書館・文化檔案室",npc:"林老師",icon:"📚",words:[0,1,2,3,4,5],
+  story:"林老師翻開泛黃的鎮誌：「想守護古蹟，先認識它的『身分』與『價值』。這六個字是你的第一把鑰匙。」"},
+ {id:1,name:"老街・百年商行",npc:"陳爺爺",icon:"🏮",words:[6,7,8,9,10,11],
+  story:"陳爺爺守著雜貨店六十年：「開發商說要『取代』老街……孩子，幫我把搶救老街的『運動』傳出去！」"},
+ {id:2,name:"河岸碼頭・渡船頭",npc:"阿海",icon:"⛵",words:[12,13,14,15,16,17],
+  story:"船夫阿海指著河面：「水壩差點『淹沒』整個渡船頭。這些故事無價，值得你學會這六個字。」"},
+ {id:3,name:"市政廳・公聽會",npc:"鎮長",icon:"🏛️",words:[18,19,20,21,22,23],
+  story:"鎮長神情凝重：「公聽會就要開始，『居民』的聲音『至關重要』。用最後六個字，完成你的『使命』！」"}
+];
+const PASS_LINE=5, QUIZ_N=6, TEACH_PW="8888";
+
+/* =============== 存檔 =============== */
+const KEY="vocabTown_v1";
+let S=load();
+function fresh(){return{name:"",coins:0,stars:[false,false,false,false],
+ words:WORDS.map(()=>({seen:0,c:0,x:0})),quiz:[],events:{n:0,c:0},time:0,created:Date.now()};}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.words&&d.words.length===24)return d;}catch(e){}return fresh();}
+let saveT=null;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}},300);}
+function mastery(i){const s=S.words[i],t=s.c+s.x;if(!s.seen&&!t)return 0;if(s.c>=3&&s.c/(t||1)>=0.7)return 2;return 1;}
+function masteryPct(){let p=0;for(let i=0;i<24;i++)p+=mastery(i)/2;return Math.round(p/24*100);}
+
+/* =============== 音效 & 語音 =============== */
+let soundOn=true, AC=null;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC;}
+function tone(f,t0,d,type,g){const a=ac();if(!a||!soundOn)return;const o=a.createOscillator(),v=a.createGain();
+ o.type=type||"square";o.frequency.value=f;v.gain.setValueAtTime(0.0001,a.currentTime+t0);
+ v.gain.exponentialRampToValueAtTime(g||0.12,a.currentTime+t0+0.01);
+ v.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+t0+d);
+ o.connect(v).connect(a.destination);o.start(a.currentTime+t0);o.stop(a.currentTime+t0+d+0.05);}
+const SFX={
+ pop(){tone(660,0,.08,"triangle");},
+ correct(){tone(523,0,.1,"square");tone(659,.1,.1,"square");tone(784,.2,.16,"square");},
+ wrong(){tone(196,0,.18,"sawtooth",.08);tone(147,.14,.22,"sawtooth",.08);},
+ coin(){tone(988,0,.07,"square");tone(1319,.07,.12,"square");},
+ star(){[523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.09,.14,"triangle",.14));},
+ step(){tone(220,0,.03,"triangle",.03);}
+};
+let VOICE=null;
+function pickVoice(){const vs=speechSynthesis.getVoices();
+ VOICE=vs.find(v=>/en[-_]US/i.test(v.lang)&&/Google|Samantha|Aria|Jenny/i.test(v.name))||vs.find(v=>/^en/i.test(v.lang))||null;}
+if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
+function speak(txt,lang,rate){if(!("speechSynthesis" in window)||!soundOn)return;
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);
+ u.lang=lang||"en-US";u.rate=rate||0.92;if(!lang&&VOICE)u.voice=VOICE;speechSynthesis.speak(u);}
+
+/* =============== 地圖 =============== */
+const T=32, MW=34, MH=26;
+// 0草 1草2 2路 3木地板 4牆 5樹 6水 7告示板 8地毯 9碼頭木板
+const map=[], blocked=new Set();
+function bl(x,y,v){if(x<0||y<0||x>=MW||y>=MH)return;if(v===undefined)v=true;const k=x+","+y;v?blocked.add(k):blocked.delete(k);}
+function setT(x,y,t){if(x>=0&&y>=0&&x<MW&&y<MH)map[y][x]=t;}
+function rect(x0,y0,x1,y1,t,block){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){setT(x,y,t);if(block)bl(x,y);}}
+for(let y=0;y<MH;y++){map.push([]);for(let x=0;x<MW;x++)map[y].push(((x*7+y*13)%9<4)?0:1);}
+// 外圍樹牆
+for(let x=0;x<MW;x++){setT(x,0,5);bl(x,0);setT(x,MH-1,5);bl(x,MH-1);}
+for(let y=0;y<MH;y++){setT(0,y,5);bl(0,y);setT(MW-1,y,5);bl(MW-1,y);}
+// 道路：十字
+rect(1,12,MW-2,13,2);rect(16,1,17,MH-2,2);
+// 四棟建築（木地板 + 圍牆，門開向道路）
+const BLD=[
+ {x0:3,y0:3,x1:13,y1:10,doorX:8,doorSide:"S"},   // 圖書館（門在下）
+ {x0:20,y0:3,x1:30,y1:10,doorX:25,doorSide:"S"}, // 老街
+ {x0:3,y0:15,x1:13,y1:22,doorX:8,doorSide:"N"},  // 碼頭建物
+ {x0:20,y0:15,x1:30,y1:22,doorX:25,doorSide:"N"} // 市政廳
+];
+BLD.forEach(b=>{
+ rect(b.x0,b.y0,b.x1,b.y1,3);
+ for(let x=b.x0;x<=b.x1;x++){setT(x,b.y0,4);bl(x,b.y0);setT(x,b.y1,4);bl(x,b.y1);}
+ for(let y=b.y0;y<=b.y1;y++){setT(b.x0,y,4);bl(b.x0,y);setT(b.x1,y,4);bl(b.x1,y);}
+ const dy=b.doorSide==="S"?b.y1:b.y0;
+ setT(b.doorX,dy,3);bl(b.doorX,dy,false);setT(b.doorX+1,dy,3);bl(b.doorX+1,dy,false);
+});
+// 河岸：碼頭建物內做水面+木板
+rect(4,19,12,21,6,true); rect(4,17,12,18,9); rect(8,19,9,21,9); bl(8,19,false);bl(9,19,false);bl(8,20,false);bl(9,20,false);bl(8,21,false);bl(9,21,false);
+// 中央廣場：儀表板告示板 + 教師室小亭
+setT(14,11,7);bl(14,11); // 告示板（路旁草地）
+rect(18,15,19,16,3);setT(18,15,4);bl(18,15);setT(19,15,4);bl(19,15); // 教師亭外觀
+// 裝飾樹
+[[2,2],[15,3],[18,3],[32,2],[2,24],[18,23],[32,24],[15,23]].forEach(p=>{setT(p[0],p[1],5);bl(p[0],p[1]);});
+// 家具（阻擋）：圖書館書架、老街貨架、市政廳長桌
+[[5,5],[6,5],[7,5],[9,5],[10,5],[11,5]].forEach(p=>{bl(p[0],p[1]);});
+[[22,5],[23,5],[27,5],[28,5]].forEach(p=>{bl(p[0],p[1]);});
+[[23,18],[24,18],[25,18],[26,18],[27,18]].forEach(p=>{bl(p[0],p[1]);});
+
+/* NPC 與熱點 */
+const NPCS=[
+ {zone:0,x:8,y:7,color:"#e07a9b",hair:"#5b4636"},
+ {zone:1,x:25,y:7,color:"#c98850",hair:"#cfcfcf"},
+ {zone:2,x:8,y:16,color:"#4fa3d1",hair:"#22364a"},
+ {zone:3,x:25,y:16,color:"#8e6bd8",hair:"#3a2f55"}
+];
+const HOTS=[
+ ...NPCS.map((n,i)=>({type:"zone",zone:n.zone,x:n.x,y:n.y,label:()=> "和「"+ZONES[n.zone].npc+"」對話" })),
+ {type:"dash",x:14,y:11,label:()=> "查看學習儀表板"},
+ {type:"teach",x:18.5,y:15,label:()=> "進入教師室（教師模式）"}
+];
+// 情境事件點
+let EVENTS=[[10,13],[16,6],[17,19],[24,12],[6,12],[28,13]].map(p=>({x:p[0],y:p[1],alive:true}));
+
+/* =============== 玩家與繪製 =============== */
+const cv=document.getElementById("cv"),cx=cv.getContext("2d");
+let P={x:16.5,y:13,dir:"S",moving:false,frame:0};
+let cam={x:0,y:0},scale=1,vw=0,vh=0;
+function resize(){const dpr=Math.min(devicePixelRatio||1,2);
+ vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;
+ cv.style.width=vw+"px";cv.style.height=vh+"px";cx.setTransform(dpr,0,0,dpr,0,0);
+ scale=Math.max(1.15,Math.min(vw/(15*T),vh/(11*T)));}
+addEventListener("resize",resize);addEventListener("orientationchange",()=>setTimeout(resize,250));resize();
+
+function canWalk(x,y){const m=0.28;
+ for(const[dx,dy] of [[-m,-m],[m,-m],[-m,m],[m,m]]){
+  const tx=Math.floor(x+dx),ty=Math.floor(y+dy);
+  if(tx<0||ty<0||tx>=MW||ty>=MH||blocked.has(tx+","+ty))return false;}
+ return true;}
+
+const TREE="#2e7d3e",TRK="#7a5230";
+function drawTile(x,y,t,time){
+ const px=x*T,py=y*T;
+ if(t===0||t===1||t===5){cx.fillStyle=t===1?"#79b851":"#6fae4a";cx.fillRect(px,py,T,T);}
+ if(t===2){cx.fillStyle="#8d939e";cx.fillRect(px,py,T,T);cx.fillStyle="#7c828d";
+  if((x+y)%2)cx.fillRect(px,py,T,T);cx.fillStyle="#d9b23c";
+  if(y===12&&x%3===0)cx.fillRect(px+8,py+30,16,4); if(x===16&&y%3===0)cx.fillRect(px+30,py+8,4,16);}
+ if(t===3){cx.fillStyle="#c99a63";cx.fillRect(px,py,T,T);cx.fillStyle="#bd8e57";cx.fillRect(px,py+(y%2?0:16),T,2);}
+ if(t===4){cx.fillStyle="#5a4a63";cx.fillRect(px,py,T,T);cx.fillStyle="#493b52";cx.fillRect(px,py+T-8,T,8);cx.fillStyle="#6d5a78";cx.fillRect(px,py,T,4);}
+ if(t===5){cx.fillStyle=TRK;cx.fillRect(px+12,py+18,8,12);cx.fillStyle=TREE;
+  cx.beginPath();cx.arc(px+16,py+12,13,0,7);cx.fill();cx.fillStyle="#3c9a50";cx.beginPath();cx.arc(px+11,py+9,6,0,7);cx.fill();}
+ if(t===6){const w=Math.sin(time/400+x+y)*2;cx.fillStyle="#3f7fd1";cx.fillRect(px,py,T,T);
+  cx.fillStyle="#5b97e0";cx.fillRect(px+4,py+10+w,10,3);cx.fillRect(px+18,py+20-w,10,3);}
+ if(t===9){cx.fillStyle="#9a6b3f";cx.fillRect(px,py,T,T);cx.fillStyle="#875c34";cx.fillRect(px,py+14,T,3);}
+ if(t===7){cx.fillStyle="#7a5230";cx.fillRect(px+13,py+14,6,16);cx.fillStyle="#26418f";cx.fillRect(px+3,py+2,26,14);
+  cx.fillStyle="#ffd166";cx.fillRect(px+6,py+5,20,2);cx.fillRect(px+6,py+9,14,2);}
+}
+function drawPerson(px,py,body,hair,dir,frame,name,isP){
+ const bob=frame%2?1:0;
+ cx.fillStyle="rgba(0,0,0,.25)";cx.beginPath();cx.ellipse(px,py+13,9,4,0,0,7);cx.fill();
+ cx.fillStyle=body;cx.fillRect(px-7,py-6+bob,14,14);            // 身體
+ cx.fillStyle="#f4c9a3";cx.fillRect(px-7,py-20+bob,14,13);      // 臉
+ cx.fillStyle=hair;cx.fillRect(px-8,py-22+bob,16,6);cx.fillRect(px-8,py-20+bob,3,7);cx.fillRect(px+5,py-20+bob,3,7);
+ cx.fillStyle="#333";                                            // 眼睛
+ if(dir!=="N"){const ox=dir==="E"?2:dir==="W"?-2:0;cx.fillRect(px-4+ox,py-14+bob,2,3);cx.fillRect(px+2+ox,py-14+bob,2,3);}
+ cx.fillStyle="#2b2b3d";cx.fillRect(px-6,py+8+ (frame%2?1:-1),5,5);cx.fillRect(px+1,py+8+(frame%2?-1:1),5,5); // 腳
+ // 名牌
+ cx.font="11px 'Noto Sans TC',sans-serif";const w=cx.measureText(name).width+16;
+ cx.fillStyle="rgba(15,18,32,.85)";roundR(px-w/2,py-38,w,16,8);cx.fill();
+ cx.fillStyle="#4ade80";cx.beginPath();cx.arc(px-w/2+8,py-30,3,0,7);cx.fill();
+ cx.fillStyle="#fff";cx.fillText(name,px-w/2+14,py-26);
+ if(isP){cx.fillStyle="#ffd166";cx.font="10px sans-serif";}
+}
+function roundR(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath();}
+
+/* 建築招牌 */
+const SIGNS=[{x:8,y:2.6,t:"📚 圖書館"},{x:25,y:2.6,t:"🏮 老街"},{x:8,y:14.6,t:"⛵ 河岸碼頭"},{x:25,y:14.6,t:"🏛️ 市政廳"},{x:18.9,y:14.5,t:"👩‍🏫 教師室"},{x:14,y:10.4,t:"📊 儀表板"}];
+
+let nearHot=null,lastStep=0,lastTs=0;
+function loop(ts){
+ const dt=Math.min(60,ts-lastTs||16);lastTs=ts;
+ // 移動（以時間為基準，4.3 格/秒）
+ const sp=4.3*dt/1000;let dx=0,dy=0;
+ if(keys.has("ArrowUp")||keys.has("w"))dy-=1;if(keys.has("ArrowDown")||keys.has("s"))dy+=1;
+ if(keys.has("ArrowLeft")||keys.has("a"))dx-=1;if(keys.has("ArrowRight")||keys.has("d"))dx+=1;
+ dx+=joy.x;dy+=joy.y;const len=Math.hypot(dx,dy);
+ P.moving=len>0.15&&!anyOverlay();
+ if(P.moving){dx/=len;dy/=len;
+  if(Math.abs(dx)>Math.abs(dy))P.dir=dx>0?"E":"W";else P.dir=dy>0?"S":"N";
+  const nx=P.x+dx*sp,ny=P.y+dy*sp;
+  if(canWalk(nx,P.y))P.x=nx;if(canWalk(P.x,ny))P.y=ny;
+  P.frame+= dt/90;
+  if(ts-lastStep>260){SFX.step();lastStep=ts;}
+ }
+ // 事件觸發
+ for(const e of EVENTS){if(e.alive&&Math.hypot(P.x-e.x-0.5,P.y-e.y-0.5)<0.55){e.alive=false;openEvent(e);}}
+ // 熱點偵測
+ nearHot=null;
+ for(const h of HOTS){if(Math.hypot(P.x-h.x-0.5,P.y-h.y-0.5)<1.55){nearHot=h;break;}}
+ const ab=document.getElementById("actBtn"),hint=document.getElementById("hint");
+ if(nearHot&&!anyOverlay()){ab.style.display="block";hint.style.display="block";hint.textContent="💡 "+nearHot.label();}
+ else{ab.style.display="none";hint.style.display="none";}
+ // 相機
+ cam.x=P.x*T-vw/2/scale;cam.y=P.y*T-vh/2/scale;
+ cam.x=Math.max(0,Math.min(cam.x,MW*T-vw/scale));cam.y=Math.max(0,Math.min(cam.y,MH*T-vh/scale));
+ // 繪製
+ cx.fillStyle="#10131f";cx.fillRect(0,0,vw,vh);
+ cx.save();cx.scale(scale,scale);cx.translate(-cam.x,-cam.y);
+ const x0=Math.max(0,Math.floor(cam.x/T)),x1=Math.min(MW-1,Math.ceil((cam.x+vw/scale)/T));
+ const y0=Math.max(0,Math.floor(cam.y/T)),y1=Math.min(MH-1,Math.ceil((cam.y+vh/scale)/T));
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawTile(x,y,map[y][x],ts);
+ // 家具
+ furn(ts);
+ // 事件亮點
+ for(const e of EVENTS){if(!e.alive)continue;const px=e.x*T+16,py=e.y*T+16,s=3+Math.sin(ts/200)*2;
+  cx.fillStyle="#ffe066";star(px,py,s+5);cx.fillStyle="#fff3bf";star(px,py,s+2);}
+ // 招牌
+ cx.font="bold 13px 'Noto Sans TC',sans-serif";
+ for(const s of SIGNS){const w=cx.measureText(s.t).width+14;
+  cx.fillStyle="rgba(15,18,32,.82)";roundR(s.x*T+16-w/2,s.y*T,w,20,9);cx.fill();
+  cx.fillStyle="#ffd166";cx.fillText(s.t,s.x*T+16-w/2+7,s.y*T+14);}
+ // NPC
+ NPCS.forEach(n=>{const done=S.stars[n.zone];
+  drawPerson(n.x*T+16,n.y*T+16,n.color,n.hair,"S",Math.floor(ts/450),(done?"⭐":"")+ZONES[n.zone].npc,false);});
+ // 玩家
+ drawPerson(P.x*T,P.y*T,"#3d6bd6","#2c2c3a",P.dir,P.moving?Math.floor(P.frame):0,S.name||"見習生",true);
+ cx.restore();
+ requestAnimationFrame(loop);
+}
+function star(px,py,r){cx.beginPath();for(let i=0;i<10;i++){const a=Math.PI/5*i-Math.PI/2,rr=i%2?r/2.4:r;
+ cx.lineTo(px+Math.cos(a)*rr,py+Math.sin(a)*rr);}cx.closePath();cx.fill();}
+function furn(ts){
+ // 圖書館書架
+ cx.fillStyle="#7a4b2a";[[5,5],[6,5],[7,5],[9,5],[10,5],[11,5]].forEach(p=>{cx.fillRect(p[0]*T+2,p[1]*T-6,T-4,T+2);
+  cx.fillStyle="#a8683c";cx.fillRect(p[0]*T+4,p[1]*T-2,T-8,6);cx.fillStyle="#d8b04a";cx.fillRect(p[0]*T+4,p[1]*T+10,T-8,6);cx.fillStyle="#7a4b2a";});
+ // 老街貨架＋燈籠
+ cx.fillStyle="#8a5a30";[[22,5],[23,5],[27,5],[28,5]].forEach(p=>cx.fillRect(p[0]*T+2,p[1]*T,T-4,T-6));
+ cx.fillStyle="#e2453c";[[21,3.4],[25,3.4],[29,3.4]].forEach(p=>{cx.beginPath();cx.arc(p[0]*T+16,p[1]*T+10+Math.sin(ts/500+p[0])*2,7,0,7);cx.fill();});
+ // 市政廳長桌
+ cx.fillStyle="#6b4a86";cx.fillRect(23*T,18*T+4,5*T,T-8);cx.fillStyle="#8b68a8";cx.fillRect(23*T+4,18*T+8,5*T-8,6);
+ // 碼頭小船
+ cx.fillStyle="#8a5a30";cx.beginPath();cx.ellipse(6*T,20.4*T,22,9,0,0,7);cx.fill();
+}
+
+/* =============== 操作 =============== */
+const keys=new Set();
+addEventListener("keydown",e=>{keys.add(e.key);
+ if(e.key===" "&&nearHot&&!anyOverlay()){e.preventDefault();fire(nearHot);}});
+addEventListener("keyup",e=>keys.delete(e.key));
+const stick=document.getElementById("stick"),knob=document.getElementById("knob");
+let joy={x:0,y:0},jid=null;
+function jset(t){const r=stick.getBoundingClientRect(),cxx=r.left+r.width/2,cyy=r.top+r.height/2;
+ let dx=t.clientX-cxx,dy=t.clientY-cyy;const L=Math.hypot(dx,dy),max=r.width/2-14;
+ if(L>max){dx*=max/L;dy*=max/L;}
+ knob.style.transform=`translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+ joy.x=dx/max;joy.y=dy/max;}
+stick.addEventListener("pointerdown",e=>{jid=e.pointerId;stick.setPointerCapture(jid);jset(e);ac();});
+stick.addEventListener("pointermove",e=>{if(e.pointerId===jid)jset(e);});
+function jend(e){if(e.pointerId===jid){jid=null;joy={x:0,y:0};knob.style.transform="translate(-50%,-50%)";}}
+stick.addEventListener("pointerup",jend);stick.addEventListener("pointercancel",jend);
+document.getElementById("actBtn").addEventListener("click",()=>{ac();if(nearHot)fire(nearHot);});
+
+function fire(h){SFX.pop();
+ if(h.type==="zone")openZone(h.zone);
+ else if(h.type==="dash")openDash();
+ else if(h.type==="teach")openTeach();
+}
+
+/* =============== 面板共用 =============== */
+function anyOverlay(){return document.querySelector(".overlay.show")||document.getElementById("start").style.display!=="none";}
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>{
+ document.getElementById(b.dataset.close).classList.remove("show");speechSynthesis&&speechSynthesis.cancel();}));
+function showOv(id){document.getElementById(id).classList.add("show");}
+function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.style.display="block";
+ clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2200);}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+/* =============== 區域面板 =============== */
+let Z=0, TAB="learn", li=0, quizQ=null;
+function zoneLocked(z){return z>0&&!S.stars[z-1];}
+function openZone(z){
+ Z=z;const zn=ZONES[z];
+ document.getElementById("zTitle").textContent=zn.icon+" "+zn.name+"（"+zn.npc+"）";
+ if(zoneLocked(z)){
+  document.getElementById("zBody").innerHTML=
+   `<div class="card"><div style="font-size:38px">🔒</div>
+    <p>${esc(zn.npc)}：「這一區還沒開放喔！先到 <b>${ZONES[z-1].icon} ${esc(ZONES[z-1].name)}</b> 通過測驗、拿到守護之星，再回來找我。」</p></div>`;
+  document.querySelector("#ovZone .tabs").style.display="none";showOv("ovZone");return;
+ }
+ document.querySelector("#ovZone .tabs").style.display="flex";
+ TAB="learn";li=0;renderTabs();renderZone();showOv("ovZone");
+ speak(zn.npc==="林老師"?"Welcome!":"Hello!","en-US");
+}
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{TAB=t.dataset.tab;renderTabs();renderZone();}));
+function renderTabs(){document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===TAB));}
+function renderZone(){
+ const body=document.getElementById("zBody"),zn=ZONES[Z];
+ if(TAB==="learn")renderLearn(body,zn);
+ else if(TAB==="prac")renderPrac(body,zn);
+ else renderQuizHome(body,zn);
+}
+/* --- 教學 --- */
+function renderLearn(body,zn){
+ const wi=zn.words[li],w=WORDS[wi];
+ S.words[wi].seen++;save();
+ body.innerHTML=`
+  <p class="note" style="margin-top:0">${esc(zn.story)}</p>
+  <div class="qMeta"><span>單字 ${li+1} / ${zn.words.length}</span><span>編號 #${wi+1}</span></div>
+  <div class="card">
+    <div class="big">${esc(w.w)}</div>
+    <span class="pos">${esc(w.pos)}</span>
+    <div class="mean">${esc(w.zh)}</div>
+    <div class="row">
+      <button class="sBtn acc" id="sayW">🔊 唸單字</button>
+      <button class="sBtn" id="sayS">🔊 唸例句</button>
+    </div>
+    <div class="sent" style="margin-top:12px">${esc(w.en)}<div class="zh">${esc(w.zhS)}</div></div>
+  </div>
+  <div class="row">
+    <button class="sBtn" id="prev" ${li===0?"disabled":""}>← 上一個</button>
+    <button class="sBtn acc" id="next">${li===zn.words.length-1?"完成教學 ✏️ 去練習":"下一個 →"}</button>
+  </div>`;
+ body.querySelector("#sayW").onclick=()=>speak(w.w);
+ body.querySelector("#sayS").onclick=()=>speak(w.en,null,0.9);
+ body.querySelector("#prev").onclick=()=>{li--;renderLearn(body,zn);};
+ body.querySelector("#next").onclick=()=>{
+   if(li===zn.words.length-1){TAB="prac";renderTabs();renderZone();}
+   else{li++;renderLearn(body,zn);}};
+ speak(w.w);
+}
+/* --- 題目產生器 --- */
+function makeQ(pool,type){
+ const wi=pool[Math.random()*pool.length|0],w=WORDS[wi];
+ type=type||["zh2en","en2zh","spell","listen"][Math.random()*4|0];
+ if(type==="spell")return{type,wi,prompt:"拼出「"+w.zh+"」的英文",letters:shuffle(w.w.split("")),ans:w.w};
+ let opts,ans;
+ if(type==="en2zh"){ans=w.zh;opts=[w.zh];while(opts.length<4){const o=WORDS[Math.random()*24|0].zh;if(!opts.includes(o))opts.push(o);} }
+ else{ans=w.w;opts=[w.w];while(opts.length<4){const o=WORDS[Math.random()*24|0].w;if(!opts.includes(o))opts.push(o);} }
+ return{type,wi,ans,opts:shuffle(opts)};
+}
+function qPrompt(q){const w=WORDS[q.wi];
+ if(q.type==="zh2en")return"「"+w.zh+"」的英文是？";
+ if(q.type==="en2zh")return"<b style='font-size:22px'>"+esc(w.w)+"</b>　的中文意思是？";
+ if(q.type==="listen")return"🎧 聽發音，選出正確的單字";return"";}
+/* --- 練習 --- */
+let pracStat={n:0,c:0,streak:0};
+function renderPrac(body,zn){
+ pracStat={n:0,c:0,streak:0};nextPrac(body,zn);
+}
+function nextPrac(body,zn){
+ const q=makeQ(zn.words);
+ body.innerHTML=`
+  <div class="qMeta"><span>✏️ 自由練習（可無限重複）</span><span>答對 ${pracStat.c}/${pracStat.n}　🔥連對 ${pracStat.streak}</span></div>
+  <div class="card"><div id="qP" style="font-size:17px;line-height:1.6">${qPrompt(q)||q.prompt}</div>
+   ${q.type==="listen"?'<div class="row"><button class="sBtn acc" id="again">🔊 再聽一次</button></div>':""}
+   ${q.type==="spell"?'<div class="row"><button class="sBtn" id="hintS">🔊 聽提示發音</button></div>':""}
+  </div>
+  <div id="qA"></div>`;
+ const area=body.querySelector("#qA");
+ if(q.type==="spell")buildSpell(area,q,ok=>afterPrac(ok,q,body,zn));
+ else{
+  q.opts.forEach(o=>{const b=document.createElement("button");b.className="opt";b.textContent=o;
+   b.onclick=()=>{lockOpts(area,q.ans);mark(b,o===q.ans);afterPrac(o===q.ans,q,body,zn);};area.appendChild(b);});
+  if(q.type==="listen"){speak(WORDS[q.wi].w);body.querySelector("#again").onclick=()=>speak(WORDS[q.wi].w);}
+ }
+ if(q.type==="spell")body.querySelector("#hintS").onclick=()=>speak(WORDS[q.wi].w);
+}
+function lockOpts(area,ans){area.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(b.textContent===ans)b.classList.add("good");});}
+function mark(b,ok){b.classList.add(ok?"good":"bad");}
+function afterPrac(ok,q,body,zn){
+ const st=S.words[q.wi];ok?st.c++:st.x++;save();
+ pracStat.n++;if(ok){pracStat.c++;pracStat.streak++;SFX.correct();}else{pracStat.streak=0;SFX.wrong();}
+ speak(WORDS[q.wi].w);
+ const w=WORDS[q.wi];
+ const fb=document.createElement("div");fb.className="card";fb.style.marginTop="10px";
+ fb.innerHTML=`<div style="font-size:15px">${ok?"✅ 答對了！":"❌ 再加油！正確答案："}<b style="color:var(--acc)">${esc(w.w)}</b>（${esc(w.zh)}）</div>
+  <div class="sent" style="margin-top:8px">${esc(w.en)}<div class="zh">${esc(w.zhS)}</div></div>
+  <div class="row"><button class="sBtn" id="fs">🔊 唸例句</button><button class="sBtn acc" id="go">下一題 →</button></div>`;
+ body.querySelector("#qA").appendChild(fb);
+ fb.querySelector("#fs").onclick=()=>speak(w.en,null,0.9);
+ fb.querySelector("#go").onclick=()=>nextPrac(body,zn);
+ fb.scrollIntoView({behavior:"smooth",block:"end"});
+}
+function buildSpell(area,q,done){
+ let cur=[];
+ const slot=document.createElement("div");slot.className="slot";area.appendChild(slot);
+ const row=document.createElement("div");row.className="row";area.appendChild(row);
+ const btns=q.letters.map(L=>{const b=document.createElement("button");b.className="letter";b.textContent=L;
+  b.onclick=()=>{if(b.disabled)return;b.disabled=true;b.style.opacity=.3;cur.push({L,b});renderSlot();
+   if(cur.length===q.ans.length){const word=cur.map(c=>c.L).join("");finish(word===q.ans);}};
+  row.appendChild(b);return b;});
+ const undo=document.createElement("button");undo.className="sBtn";undo.textContent="⌫ 退回";
+ undo.onclick=()=>{const c=cur.pop();if(c){c.b.disabled=false;c.b.style.opacity=1;renderSlot();}};
+ const clear=document.createElement("button");clear.className="sBtn";clear.textContent="↺ 清除";
+ clear.onclick=()=>{cur.forEach(c=>{c.b.disabled=false;c.b.style.opacity=1;});cur=[];renderSlot();};
+ const ctl=document.createElement("div");ctl.className="row";ctl.append(undo,clear);area.appendChild(ctl);
+ function renderSlot(){slot.textContent=cur.map(c=>c.L).join(" ")||"　";}
+ renderSlot();
+ function finish(ok){btns.forEach(b=>b.disabled=true);undo.disabled=clear.disabled=true;
+  slot.style.color=ok?"var(--good)":"var(--bad)";done(ok);}
+}
+/* --- 測驗 --- */
+function renderQuizHome(body,zn){
+ const hist=S.quiz.filter(r=>r.z===Z);
+ body.innerHTML=`
+  <div class="card">
+   <div style="font-size:34px">📝</div>
+   <p>本關測驗共 <b>${QUIZ_N} 題</b>（本區 6 個單字各考一次，題型隨機）。<br>
+   答對 <b style="color:var(--acc)">${PASS_LINE} 題以上</b>即可獲得 ⭐ 守護之星並解鎖下一區！</p>
+   <button class="sBtn acc" id="startQ" style="font-size:16px;padding:12px 26px">開始測驗</button>
+  </div>
+  ${hist.length?`<h3 style="font-size:14px;color:var(--sub)">📜 本區測驗紀錄</h3>`+
+   hist.slice(-5).reverse().map(r=>`<div class="card" style="text-align:left;padding:9px 13px;margin:6px 0;font-size:13px">
+    ${new Date(r.ts).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+    ─ 得分 <b style="color:${r.s>=PASS_LINE?"var(--good)":"var(--bad)"}">${r.s}/${r.t}</b> ${r.s>=PASS_LINE?"⭐":""}</div>`).join(""):""}`;
+ body.querySelector("#startQ").onclick=()=>runQuiz(body,zn);
+}
+function runQuiz(body,zn){
+ const order=shuffle(zn.words);let idx=0,score=0;
+ next();
+ function next(){
+  if(idx===order.length)return finish();
+  const q=makeQ([order[idx]]);
+  body.innerHTML=`
+   <div class="qMeta"><span>第 ${idx+1} / ${order.length} 題</span><span>得分 ${score}</span></div>
+   <div class="bar" style="margin-bottom:10px"><i style="width:${idx/order.length*100}%"></i></div>
+   <div class="card"><div style="font-size:17px;line-height:1.6">${qPrompt(q)||q.prompt}</div>
+    ${q.type==="listen"?'<div class="row"><button class="sBtn acc" id="again">🔊 再聽一次</button></div>':""}
+   </div><div id="qA"></div>`;
+  const area=body.querySelector("#qA");
+  const after=(ok)=>{const st=S.words[q.wi];ok?st.c++:st.x++;save();
+   if(ok){score++;SFX.correct();}else SFX.wrong();
+   const w=WORDS[q.wi];speak(w.w);
+   const fb=document.createElement("div");fb.className="card";fb.style.marginTop="10px";
+   fb.innerHTML=`${ok?"✅ 正確！":"❌ 正確答案："}<b style="color:var(--acc)">${esc(w.w)}</b>（${esc(w.zh)}）
+    <div class="row"><button class="sBtn acc" id="go">${idx===order.length-1?"看成績 🏁":"下一題 →"}</button></div>`;
+   area.appendChild(fb);fb.querySelector("#go").onclick=()=>{idx++;next();};};
+  if(q.type==="spell")buildSpell(area,q,after);
+  else{q.opts.forEach(o=>{const b=document.createElement("button");b.className="opt";b.textContent=o;
+    b.onclick=()=>{lockOpts(area,q.ans);mark(b,o===q.ans);after(o===q.ans);};area.appendChild(b);});
+   if(q.type==="listen"){speak(WORDS[q.wi].w);body.querySelector("#again").onclick=()=>speak(WORDS[q.wi].w);}}
+ }
+ function finish(){
+  const pass=score>=PASS_LINE, first=!S.stars[Z]&&pass;
+  S.quiz.push({z:Z,s:score,t:order.length,ts:Date.now()});
+  if(pass){S.stars[Z]=true;S.coins+=20;SFX.star();}else SFX.wrong();
+  save();updateHUD();
+  body.innerHTML=`<div class="card">
+   <div style="font-size:44px">${pass?"⭐":"💪"}</div>
+   <div class="big" style="font-size:26px">${score} / ${order.length}</div>
+   <p>${pass?(first?"恭喜獲得「"+ZONES[Z].icon+" 守護之星」！"+(Z<3?"下一區已解鎖！":"你已收集全部 4 顆星，古蹟保住了！🎉"):"通過複測，實力更穩固了！")
+      :"差一點點！回到「教學」或「練習」再磨練一下，隨時可以重新挑戰。"}</p>
+   <p class="note">🪙 目前金幣：${S.coins}${pass?"（本次 +20）":""}</p>
+   <div class="row">
+    <button class="sBtn" id="reLearn">📖 回教學</button>
+    <button class="sBtn acc" id="reQ">🔁 再測一次</button>
+   </div></div>`;
+  body.querySelector("#reLearn").onclick=()=>{TAB="learn";li=0;renderTabs();renderZone();};
+  body.querySelector("#reQ").onclick=()=>renderQuizHome(body,ZONES[Z]);
+  if(first&&Z===3)setTimeout(()=>toast("🎉 任務完成！小鎮古蹟成功保存！"),400);
+ }
+}
+/* =============== 情境事件 =============== */
+function openEvent(e){
+ SFX.coin();
+ const pool=[];ZONES.forEach((z,zi)=>{if(!zoneLocked(zi))pool.push(...z.words);});
+ const wi=pool[Math.random()*pool.length|0],w=WORDS[wi];
+ const blank=w.en.replace(new RegExp(w.w.replace(/^./,c=>"["+c.toUpperCase()+c+"]")),"______");
+ let opts=[w.w];while(opts.length<3){const o=WORDS[Math.random()*24|0].w;if(!opts.includes(o))opts.push(o);}
+ opts=shuffle(opts);
+ const sc=[["🧑‍🌾 農夫伯伯","田邊撿到一張舊報紙，上面有個字被墨水暈開了……"],
+  ["🐈 小鎮的貓","叼來一張紙條喵喵叫，紙條上缺了一個字……"],
+  ["📮 郵差小姐","有封信被雨淋濕了，幫她補上看不清的字吧！"],
+  ["🧒 迷路的學弟","作業上這一句不會填，拜託學長姐幫忙！"]][Math.random()*4|0];
+ document.getElementById("eBody").innerHTML=`
+  <p><b>${sc[0]}</b>：${sc[1]}</p>
+  <div class="card"><div class="sent" style="font-size:16px">${esc(blank)}</div>
+   <div class="sent zh" style="margin-top:6px;background:transparent;padding:4px 12px">${esc(w.zhS)}</div></div>
+  <div id="eA"></div>`;
+ const area=document.getElementById("eA");
+ opts.forEach(o=>{const b=document.createElement("button");b.className="opt";b.textContent=o;
+  b.onclick=()=>{area.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.textContent===w.w)x.classList.add("good");});
+   const ok=o===w.w;mark(b,ok);S.events.n++;const st=S.words[wi];
+   if(ok){S.events.c++;st.c++;S.coins+=5;SFX.coin();toast("🪙 +5 金幣！");}else{st.x++;SFX.wrong();}
+   save();updateHUD();speak(w.en,null,0.9);
+   const fb=document.createElement("div");fb.className="card";fb.style.marginTop="10px";
+   fb.innerHTML=`${ok?"✅ 幫上忙了！":"❌ 正確答案："}<b style="color:var(--acc)">${esc(w.w)}</b>（${esc(w.zh)}）
+    <div class="row"><button class="sBtn acc" data-close="ovEvent" id="eOK">繼續探索 →</button></div>`;
+   area.appendChild(fb);
+   fb.querySelector("#eOK").onclick=()=>{document.getElementById("ovEvent").classList.remove("show");};
+  };area.appendChild(b);});
+ showOv("ovEvent");
+ setTimeout(()=>{if(EVENTS.every(x=>!x.alive))EVENTS.forEach(x=>setTimeout(()=>x.alive=true,25000+Math.random()*20000));},100);
+}
+/* =============== 儀表板 =============== */
+function fmtTime(s){const m=Math.floor(s/60);return m>=60?Math.floor(m/60)+" 時 "+m%60+" 分":m+" 分 "+s%60+" 秒";}
+function openDash(){
+ const pct=masteryPct(),acc=(()=>{let c=0,x=0;S.words.forEach(w=>{c+=w.c;x+=w.x;});return c+x?Math.round(c/(c+x)*100):0;})();
+ const d=document.getElementById("dBody");
+ d.innerHTML=`
+  <p style="margin:0 0 4px"><b>${esc(S.name||"見習生")}</b> 的學習成效</p>
+  <div class="stat">
+   <div><b>${pct}%</b><span>整體熟練度</span></div>
+   <div><b>${acc}%</b><span>作答正確率</span></div>
+   <div><b>${S.stars.filter(Boolean).length}/4</b><span>守護之星</span></div>
+   <div><b>${fmtTime(S.time)}</b><span>學習時間</span></div>
+  </div>
+  <div class="bar"><i style="width:${pct}%"></i></div>
+  <h3 style="font-size:14px;color:var(--sub);margin:16px 0 4px">各區進度</h3>
+  ${ZONES.map(z=>{const p=Math.round(z.words.reduce((a,i)=>a+mastery(i)/2,0)/6*100);
+   return`<div style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px">
+    <span style="width:120px">${z.icon} ${esc(z.name.split("・")[0])} ${S.stars[z.id]?"⭐":""}</span>
+    <div class="bar" style="flex:1"><i style="width:${p}%"></i></div><span style="width:38px;text-align:right">${p}%</span></div>`;}).join("")}
+  <h3 style="font-size:14px;color:var(--sub);margin:16px 0 2px">24 個單字熟練度　<span style="font-weight:400">灰=未學　黃=學習中　綠=熟練</span></h3>
+  <div class="grid24">${WORDS.map((w,i)=>`<div class="wCell l${mastery(i)}" title="${esc(w.zh)}">${esc(w.w)}</div>`).join("")}</div>
+  <h3 style="font-size:14px;color:var(--sub);margin:16px 0 4px">測驗紀錄（近 8 筆）</h3>
+  ${S.quiz.length?`<table><tr><th>時間</th><th>區域</th><th>得分</th></tr>${S.quiz.slice(-8).reverse().map(r=>
+   `<tr><td>${new Date(r.ts).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</td>
+    <td>${ZONES[r.z].icon} ${esc(ZONES[r.z].name.split("・")[0])}</td>
+    <td style="color:${r.s>=PASS_LINE?"var(--good)":"var(--bad)"}">${r.s}/${r.t}</td></tr>`).join("")}</table>`
+   :`<p class="note">還沒有測驗紀錄，去找 NPC 挑戰吧！</p>`}
+  <p class="note" style="margin-top:12px">✨ 情境事件：完成 ${S.events.n} 次，答對 ${S.events.c} 次｜🪙 金幣 ${S.coins}</p>
+  <div class="row"><button class="sBtn" id="csvMe">⬇️ 匯出我的學習紀錄 (CSV)</button></div>`;
+ d.querySelector("#csvMe").onclick=exportCSV;
+ showOv("ovDash");
+}
+function exportCSV(){
+ let rows=[["姓名",S.name],["整體熟練度",masteryPct()+"%"],["學習時間(秒)",S.time],["金幣",S.coins],
+  ["守護之星",S.stars.map((s,i)=>s?ZONES[i].name.split("・")[0]:"").filter(Boolean).join(" / ")],[],
+  ["#","單字","中文","出現次數","答對","答錯","熟練度"]];
+ WORDS.forEach((w,i)=>{const s=S.words[i];rows.push([i+1,w.w,w.zh,s.seen,s.c,s.x,["未學習","學習中","熟練"][mastery(i)]]);});
+ rows.push([],["測驗時間","區域","得分"]);
+ S.quiz.forEach(r=>rows.push([new Date(r.ts).toLocaleString("zh-TW"),ZONES[r.z].name,r.s+"/"+r.t]));
+ const csv="\uFEFF"+rows.map(r=>r.map(c=>`"${String(c==null?"":c).replace(/"/g,'""')}"`).join(",")).join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+ a.download="單字小鎮_學習紀錄_"+(S.name||"student")+".csv";a.click();
+}
+/* =============== 教師模式 =============== */
+function openTeach(){
+ const t=document.getElementById("tBody");
+ t.innerHTML=`<div class="card"><div style="font-size:34px">🔐</div><p>教師模式需要密碼</p>
+  <input type="password" id="pw" placeholder="請輸入教師密碼" style="max-width:240px;margin:6px auto;text-align:center">
+  <div class="row"><button class="sBtn acc" id="pwGo">進入</button></div>
+  <p class="note">預設密碼 8888（可於程式碼 TEACH_PW 修改）</p></div>`;
+ t.querySelector("#pwGo").onclick=()=>{
+  if(t.querySelector("#pw").value===TEACH_PW)renderTeach(t);
+  else{SFX.wrong();toast("密碼錯誤");}};
+ showOv("ovTeach");
+}
+function renderTeach(t){
+ SFX.pop();
+ const acc=(()=>{let c=0,x=0;S.words.forEach(w=>{c+=w.c;x+=w.x;});return c+x?Math.round(c/(c+x)*100):0;})();
+ t.innerHTML=`
+  <p style="margin:0 0 6px">📋 學生：<b>${esc(S.name||"（未填姓名）")}</b>｜熟練度 <b style="color:var(--acc)">${masteryPct()}%</b>｜正確率 ${acc}%｜學習時間 ${fmtTime(S.time)}</p>
+  <h3 style="font-size:14px;color:var(--sub);margin:10px 0 4px">單字別統計</h3>
+  <div style="max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
+  <table><tr><th>#</th><th>單字</th><th>看過</th><th>對</th><th>錯</th><th>狀態</th></tr>
+  ${WORDS.map((w,i)=>{const s=S.words[i];return`<tr><td>${i+1}</td><td>${esc(w.w)}</td>
+   <td>${s.seen}</td><td style="color:var(--good)">${s.c}</td><td style="color:var(--bad)">${s.x}</td>
+   <td>${["—","學習中","✅熟練"][mastery(i)]}</td></tr>`;}).join("")}</table></div>
+  <h3 style="font-size:14px;color:var(--sub);margin:12px 0 4px">測驗紀錄（共 ${S.quiz.length} 筆）</h3>
+  ${S.quiz.length?`<div style="max-height:20vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
+   <table>${S.quiz.slice().reverse().map(r=>`<tr><td>${new Date(r.ts).toLocaleString("zh-TW")}</td>
+   <td>${ZONES[r.z].icon}${esc(ZONES[r.z].name.split("・")[0])}</td><td>${r.s}/${r.t}</td></tr>`).join("")}</table></div>`:`<p class="note">尚無紀錄</p>`}
+  <div class="row" style="margin-top:14px">
+   <button class="sBtn acc" id="tCsv">⬇️ 匯出 CSV</button>
+   <button class="sBtn" id="tUnlock">🔓 解鎖全部關卡</button>
+   <button class="sBtn" id="tReset" style="border-color:var(--bad);color:var(--bad)">🗑️ 清除本機紀錄</button>
+  </div>
+  <p class="note" style="margin-top:10px">說明：紀錄儲存於學生裝置的 localStorage。可請學生於儀表板自行匯出 CSV 繳交，或由教師於學生裝置上匯出。</p>`;
+ t.querySelector("#tCsv").onclick=exportCSV;
+ t.querySelector("#tUnlock").onclick=()=>{S.stars=[true,true,true,true];save();updateHUD();toast("已解鎖全部關卡");};
+ t.querySelector("#tReset").onclick=()=>{if(confirm("確定清除這台裝置上的所有學習紀錄？")){const n=S.name;S=fresh();S.name=n;save();updateHUD();renderTeach(t);}};
+}
+/* =============== HUD / 啟動 =============== */
+function updateHUD(){document.getElementById("hudStar").textContent=S.stars.filter(Boolean).length;
+ document.getElementById("hudCoin").textContent=S.coins;}
+document.getElementById("btnDash").onclick=()=>{ac();SFX.pop();openDash();};
+document.getElementById("btnSound").onclick=function(){soundOn=!soundOn;this.textContent=soundOn?"🔊":"🔇";
+ if(!soundOn)speechSynthesis.cancel();};
+document.getElementById("btnGo").onclick=()=>{
+ const n=document.getElementById("inName").value.trim();
+ if(n)S.name=n;save();ac();SFX.star();
+ document.getElementById("start").style.display="none";
+ toast("🏯 任務開始！先去左上角的「📚 圖書館」找林老師吧！");
+ speak("Welcome to Vocab Town!");
+};
+document.getElementById("inName").value=S.name||"";
+setInterval(()=>{if(!document.hidden&&document.getElementById("start").style.display==="none"){S.time++;if(S.time%15===0)save();}},1000);
+updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
